@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="saffron">#FF9933</color>
+    <color name="saffron_dark">#E67E00</color>
+    <color name="india_green">#138808</color>
+    <color name="india_green_dark">#0E6406</color>
+    <color name="navy_blue">#000080</color>
+    <color name="navy_blue_dark">#000055</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="gray_bg">#F8F9FA</color>
+</resources>

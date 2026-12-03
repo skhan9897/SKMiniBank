@@ -1,0 +1,145 @@
+package com.skpublicservicebankofindia.servlet;
+
+import com.google.gson.Gson;
+import com.skpublicservicebankofindia.config.DBConfig;
+import com.skpublicservicebankofindia.dao.UserDAO;
+import com.skpublicservicebankofindia.dto.LoginRequest;
+import com.skpublicservicebankofindia.dto.RegisterRequest;
+import com.skpublicservicebankofindia.model.Customer;
+import com.skpublicservicebankofindia.model.User;
+import com.skpublicservicebankofindia.util.JwtUtil;
+import com.skpublicservicebankofindia.util.PasswordUtil;
+import com.skpublicservicebankofindia.util.ResponseUtil;
+
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import java.io.IOException;
+import java.sql.Connection;
+import java.util.HashMap;
+import java.util.Map;
+
+@WebServlet("/api/auth/*")
+public class AuthServlet extends HttpServlet {
+
+    private final UserDAO userDAO = new UserDAO();
+    private final Gson gson = new Gson();
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String pathInfo = request.getPathInfo();
+        
+        if ("/login".equalsIgnoreCase(pathInfo)) {
+            handleLogin(request, response);
+        } else if ("/register".equalsIgnoreCase(pathInfo)) {
+            handleRegister(request, response);
+        } else if ("/logout".equalsIgnoreCase(pathInfo)) {
+            handleLogout(request, response);
+        } else {
+            ResponseUtil.sendError(response, HttpServletResponse.SC_NOT_FOUND, "API Endpoint Not Found");
+        }
+    }
+
+    private void handleLogin(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            LoginRequest req = gson.fromJson(request.getReader(), LoginRequest.class);
+            if (req == null || req.getUsername() == null || req.getPassword() == null) {
+                ResponseUtil.sendError(response, HttpServletResponse.SC_BAD_REQUEST, "Username and password are required.");
+                return;
+            }
+
+            User user = userDAO.findByUsername(req.getUsername());
+            if (user == null) {
+                user = userDAO.findByEmailOrMobile(req.getUsername());
+            }
+
+            if (user == null || !PasswordUtil.checkPassword(req.getPassword(), user.getPasswordHash())) {
+                ResponseUtil.sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid username/email or password.");
+                return;
+            }
+
+            if (user.isFrozen() || !user.isActive()) {
+                ResponseUtil.sendError(response, HttpServletResponse.SC_FORBIDDEN, "Account is suspended or frozen. Please contact branch.");
+                return;
+            }
+
+            String token = JwtUtil.generateToken(user.getUserId(), user.getUsername(), user.getUserType());
+
+            HttpSession session = request.getSession(true);
+            session.setAttribute("user", user);
+
+            Customer customer = userDAO.getCustomerByUserId(user.getUserId());
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("token", token);
+            data.put("userId", user.getUserId());
+            data.put("username", user.getUsername());
+            data.put("userType", user.getUserType());
+            data.put("customer", customer);
+
+            ResponseUtil.sendSuccess(response, "Login successful.", data);
+        } catch (Exception e) {
+            e.printStackTrace();
+            ResponseUtil.sendError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Login processing error: " + e.getMessage());
+        }
+    }
+
+    private void handleRegister(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            RegisterRequest req = gson.fromJson(request.getReader(), RegisterRequest.class);
+            if (req == null || req.getUsername() == null || req.getEmail() == null || req.getMobile() == null || req.getPassword() == null) {
+                ResponseUtil.sendError(response, HttpServletResponse.SC_BAD_REQUEST, "Missing required registration details.");
+                return;
+            }
+
+            if (userDAO.findByUsername(req.getUsername()) != null) {
+                ResponseUtil.sendError(response, HttpServletResponse.SC_CONFLICT, "Username is already taken.");
+                return;
+            }
+
+            User user = new User();
+            user.setUsername(req.getUsername());
+            user.setEmail(req.getEmail());
+            user.setMobile(req.getMobile());
+            user.setPasswordHash(PasswordUtil.hashPassword(req.getPassword()));
+            user.setUserType("CUSTOMER");
+
+            Customer customer = new Customer();
+            customer.setFirstName(req.getFirstName() != null ? req.getFirstName() : "Customer");
+            customer.setLastName(req.getLastName() != null ? req.getLastName() : "");
+            customer.setDob(req.getDob() != null ? req.getDob() : "1995-01-01");
+            customer.setGender(req.getGender() != null ? req.getGender() : "MALE");
+            customer.setPanNumber(req.getPanNumber());
+            customer.setAddress(req.getAddress() != null ? req.getAddress() : "Default Address");
+            customer.setCity(req.getCity() != null ? req.getCity() : "New Delhi");
+            customer.setState(req.getState() != null ? req.getState() : "Delhi");
+            customer.setPincode(req.getPincode() != null ? req.getPincode() : "110001");
+
+            try (Connection conn = DBConfig.getConnection()) {
+                conn.setAutoCommit(false);
+                long userId = userDAO.createUserWithCustomer(user, customer, conn);
+                conn.commit();
+
+                Map<String, Object> data = new HashMap<>();
+                data.put("userId", userId);
+                data.put("username", user.getUsername());
+                data.put("customerNumber", customer.getCustomerNumber());
+
+                ResponseUtil.sendSuccess(response, "Customer registration successful.", data);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            ResponseUtil.sendError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Registration error: " + e.getMessage());
+        }
+    }
+
+    private void handleLogout(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        ResponseUtil.sendSuccess(response, "Logout successful.", null);
+    }
+}

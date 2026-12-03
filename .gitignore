@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.gradle/
+build/
+android/app/build/
+android/.gradle/
+*.log

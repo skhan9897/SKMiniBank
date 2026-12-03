@@ -1,0 +1,300 @@
+/* SKPublicServiceBankOfIndia Master Styling - Indian Tricolour Inspired Theme */
+
+:root {
+    --saffron: #FF9933;
+    --saffron-dark: #E67E00;
+    --india-green: #138808;
+    --india-green-dark: #0E6406;
+    --navy-blue: #000080;
+    --navy-blue-dark: #000055;
+    --light-gray: #F8F9FA;
+    --border-gray: #E0E0E0;
+    --card-shadow: 0 10px 30px rgba(0,0,0,0.12);
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--light-gray);
+    color: #222222;
+    min-height: 100vh;
+}
+
+/* ===================================================
+   ANIMATED WAVING INDIAN TRICOLOUR FLAG BACKGROUND
+   =================================================== */
+.tricolor-flag-bg {
+    position: relative;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: linear-gradient(135deg,
+        rgba(255, 153, 51, 0.95) 0%,
+        rgba(255, 153, 51, 0.85) 30%,
+        rgba(255, 255, 255, 0.95) 48%,
+        rgba(255, 255, 255, 0.95) 52%,
+        rgba(19, 136, 8, 0.85) 70%,
+        rgba(19, 136, 8, 0.95) 100%);
+    background-size: 200% 200%;
+    background-attachment: fixed;
+    animation: flagWaveAnimation 8s ease-in-out infinite alternate;
+}
+
+/* Cloth Wave & Ripple Effect */
+.tricolor-flag-bg::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.15) 0px,
+        rgba(255, 255, 255, 0.15) 30px,
+        rgba(0, 0, 0, 0.05) 30px,
+        rgba(0, 0, 0, 0.05) 60px
+    );
+    animation: flagRippleAnimation 12s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.tricolor-flag-bg > * {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes flagWaveAnimation {
+    0% { background-position: 0% 0%; }
+    50% { background-position: 100% 100%; }
+    100% { background-position: 0% 100%; }
+}
+
+@keyframes flagRippleAnimation {
+    0% { transform: rotate(0deg) translateY(0); }
+    50% { transform: rotate(3deg) translateY(-20px); }
+    100% { transform: rotate(0deg) translateY(0); }
+}
+
+/* ===================================================
+   TRICOLOUR GRADIENT BRANDING TEXT
+   =================================================== */
+.tricolor-gradient-text {
+    background: linear-gradient(90deg, #FF9933 0%, #000080 50%, #138808 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+}
+
+.ashoka-chakra-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 3px solid var(--navy-blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--navy-blue);
+    font-size: 1.5rem;
+    animation: chakraSpin 20s linear infinite;
+}
+
+@keyframes chakraSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Header & Top Navbar */
+.bank-header {
+    background: linear-gradient(135deg, var(--navy-blue) 0%, var(--navy-blue-dark) 100%);
+    color: white;
+    border-bottom: 4px solid var(--saffron);
+}
+
+.bank-header .navbar-brand {
+    font-weight: 700;
+    font-size: 1.4rem;
+    color: white !important;
+}
+
+.bank-header .nav-link {
+    color: rgba(255, 255, 255, 0.9) !important;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.bank-header .nav-link:hover {
+    color: var(--saffron) !important;
+}
+
+.btn-saffron {
+    background-color: var(--saffron);
+    color: white;
+    font-weight: 600;
+    border: none;
+}
+
+.btn-saffron:hover {
+    background-color: var(--saffron-dark);
+    color: white;
+}
+
+.btn-green {
+    background-color: var(--india-green);
+    color: white;
+    font-weight: 600;
+    border: none;
+}
+
+.btn-green:hover {
+    background-color: var(--india-green-dark);
+    color: white;
+}
+
+/* ===================================================
+   STEP-BY-STEP MULTI-STEP WIZARD STYLING
+   =================================================== */
+.wizard-progress {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.wizard-progress::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    left: 15%;
+    right: 15%;
+    height: 4px;
+    background: #E0E0E0;
+    z-index: 1;
+}
+
+.wizard-progress-bar {
+    position: absolute;
+    top: 20px;
+    left: 15%;
+    height: 4px;
+    background: linear-gradient(90deg, var(--saffron), var(--india-green));
+    z-index: 2;
+    transition: width 0.4s ease;
+    width: 0%;
+}
+
+.wizard-step {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    width: 33.33%;
+}
+
+.wizard-step-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: white;
+    border: 3px solid #CCCCCC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #666666;
+    margin: 0 auto 8px auto;
+    transition: all 0.3s ease;
+}
+
+.wizard-step.active .wizard-step-circle {
+    border-color: var(--saffron);
+    background: var(--saffron);
+    color: white;
+    box-shadow: 0 0 15px rgba(255, 153, 51, 0.5);
+}
+
+.wizard-step.completed .wizard-step-circle {
+    border-color: var(--india-green);
+    background: var(--india-green);
+    color: white;
+}
+
+.wizard-step-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #555555;
+}
+
+/* ===================================================
+   PROFESSIONAL TRICOLOUR LOADER OVERLAY
+   =================================================== */
+.tricolor-loader-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(5px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease;
+}
+
+.tricolor-loader-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.tricolor-spinner {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 6px solid transparent;
+    border-top-color: var(--saffron);
+    border-right-color: var(--navy-blue);
+    border-bottom-color: var(--india-green);
+    animation: tricolorSpin 1.2s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+    position: relative;
+}
+
+.tricolor-spinner-inner {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    border-radius: 50%;
+    border: 4px solid var(--navy-blue);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: var(--navy-blue);
+}
+
+@keyframes tricolorSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Dashboard Cards */
+.virtual-card {
+    background: linear-gradient(135deg, #000080 0%, #138808 100%);
+    color: white;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+}
+
+/* Footer */
+footer {
+    background-color: #111111;
+    color: #B0B0B0;
+    border-top: 4px solid var(--india-green);
+    padding: 40px 0 20px 0;
+}

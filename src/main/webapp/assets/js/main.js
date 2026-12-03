@@ -1,0 +1,92 @@
+/* SKPublicServiceBankOfIndia Master JS Client */
+
+const API_BASE = '/SKPublicServiceBankOfIndia/api';
+
+function getToken() {
+    return localStorage.getItem('jwtToken');
+}
+
+function setToken(token) {
+    localStorage.setItem('jwtToken', token);
+}
+
+function clearSession() {
+    localStorage.removeItem('jwtToken');
+    window.location.href = '/SKPublicServiceBankOfIndia/login.jsp';
+}
+
+function showLoader() {
+    let loader = document.getElementById('tricolorLoader');
+    if (!loader) {
+        loader = document.createElement('div');
+        loader.id = 'tricolorLoader';
+        loader.className = 'tricolor-loader-overlay';
+        loader.innerHTML = `
+            <div class="tricolor-spinner">
+                <div class="tricolor-spinner-inner"><i class="bi bi-shield-check"></i></div>
+            </div>
+            <h5 class="mt-3 fw-bold text-primary">Processing Transaction...</h5>
+            <small class="text-muted">SK Public Service Bank of India</small>
+        `;
+        document.body.appendChild(loader);
+    }
+    loader.classList.add('active');
+}
+
+function hideLoader() {
+    const loader = document.getElementById('tricolorLoader');
+    if (loader) {
+        loader.classList.remove('active');
+    }
+}
+
+async function apiFetch(endpoint, method = 'GET', body = null) {
+    showLoader();
+    const headers = {
+        'Content-Type': 'application/json'
+    };
+
+    const token = getToken();
+    if (token) {
+        headers['Authorization'] = 'Bearer ' + token;
+    }
+
+    const config = {
+        method: method,
+        headers: headers
+    };
+
+    if (body) {
+        config.body = JSON.stringify(body);
+    }
+
+    try {
+        const response = await fetch(API_BASE + endpoint, config);
+        const data = await response.json();
+
+        hideLoader();
+        if (response.status === 401) {
+            clearSession();
+            return null;
+        }
+        return data;
+    } catch (err) {
+        hideLoader();
+        console.error('API Request Error:', err);
+        return { success: false, message: 'Network error or server unreachable.' };
+    }
+}
+
+function showAlert(message, type = 'danger') {
+    const alertBox = document.getElementById('globalAlert');
+    if (alertBox) {
+        alertBox.className = `alert alert-${type} alert-dismissible fade show`;
+        alertBox.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        alertBox.classList.remove('d-none');
+    } else {
+        alert(message);
+    }
+}

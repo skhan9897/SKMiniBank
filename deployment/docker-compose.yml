@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: skpsbi_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: sk_public_service_bank
+      MYSQL_USER: bankuser
+      MYSQL_PASSWORD: bankpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/1_schema.sql
+      - ../database/seed.sql:/docker-entrypoint-initdb.d/2_seed.sql
+      - mysql_data:/var/lib/mysql
+
+  banking-app:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    container_name: skpsbi_backend
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://mysql-db:3306/sk_public_service_bank?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DB_USER: bankuser
+      DB_PASSWORD: bankpassword
+    depends_on:
+      - mysql-db
+
+volumes:
+  mysql_data:
