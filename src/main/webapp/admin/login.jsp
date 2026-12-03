@@ -9,7 +9,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
-<body class="bg-dark text-white">
+<body class="tricolor-flag-bg min-vh-100">
 
     <div class="container py-5">
         <div class="row justify-content-center">
