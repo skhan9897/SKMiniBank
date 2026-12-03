@@ -15,8 +15,8 @@ public class DBConfig {
     private static final String DB_USER = "root";
     private static String workingPassword = null;
 
-    private static final String[] COMMON_PASSWORDS = new String[] {
-        "", "root", "rootpassword", "admin", "123456", "1234", "password", "root1234", "12345", "sajid", "khan"
+    private static final String[] PRIORITY_PASSWORDS = new String[] {
+        "123456", "12345", "root", "rootpassword", "admin", "", "password", "1234", "12345678", "Sajid@123"
     };
 
     public static synchronized Connection getConnection() throws SQLException {
@@ -33,7 +33,7 @@ public class DBConfig {
             HikariConfig config = new HikariConfig();
             config.setJdbcUrl(DB_URL);
             config.setUsername(DB_USER);
-            config.setPassword(workingPassword != null ? workingPassword : "");
+            config.setPassword(workingPassword != null ? workingPassword : "123456");
             config.setMaximumPoolSize(15);
             config.setMinimumIdle(2);
             config.setIdleTimeout(30000);
@@ -48,9 +48,9 @@ public class DBConfig {
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            return DriverManager.getConnection(DB_URL, DB_USER, workingPassword != null ? workingPassword : "");
+            return DriverManager.getConnection(DB_URL, DB_USER, workingPassword != null ? workingPassword : "123456");
         } catch (Exception e) {
-            throw new SQLException("Database connection failed. Detail: " + e.getMessage(), e);
+            throw new SQLException("Database connection failed for user 'root'@'localhost'. Detail: " + e.getMessage(), e);
         }
     }
 
@@ -64,29 +64,40 @@ public class DBConfig {
         }
 
         String envPass = System.getenv("DB_PASSWORD");
-        if (envPass != null) {
+        if (envPass != null && !envPass.trim().isEmpty()) {
             workingPassword = envPass;
-            try (Connection conn = DriverManager.getConnection(SERVER_URL, DB_USER, workingPassword);
-                 Statement stmt = conn.createStatement()) {
-                stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS sk_public_service_bank CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
-            } catch (SQLException ignored) {}
+            createDatabaseAndTables(workingPassword);
             return;
         }
 
-        for (String pass : COMMON_PASSWORDS) {
+        String propPass = System.getProperty("db.password");
+        if (propPass != null && !propPass.trim().isEmpty()) {
+            workingPassword = propPass;
+            createDatabaseAndTables(workingPassword);
+            return;
+        }
+
+        for (String pass : PRIORITY_PASSWORDS) {
             try (Connection conn = DriverManager.getConnection(SERVER_URL, DB_USER, pass)) {
                 if (conn != null && !conn.isClosed()) {
                     workingPassword = pass;
-                    System.out.println("DBConfig: Found working MySQL root password: '" + pass + "'");
-                    try (Statement stmt = conn.createStatement()) {
-                        stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS sk_public_service_bank CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
-                    } catch (SQLException ignored) {}
+                    System.out.println("DBConfig: Successfully authenticated MySQL root with password: '" + pass + "'");
+                    createDatabaseAndTables(workingPassword);
                     return;
                 }
             } catch (SQLException ignored) {}
         }
 
-        workingPassword = "";
+        workingPassword = "123456";
+    }
+
+    private static void createDatabaseAndTables(String password) {
+        try (Connection conn = DriverManager.getConnection(SERVER_URL, DB_USER, password);
+             Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS sk_public_service_bank CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
+        } catch (SQLException e) {
+            System.err.println("DBConfig: Could not auto-create database: " + e.getMessage());
+        }
     }
 
     public static synchronized void closeDataSource() {
