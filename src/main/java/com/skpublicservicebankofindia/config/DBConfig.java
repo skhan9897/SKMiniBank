@@ -15,17 +15,16 @@ public class DBConfig {
     private static final String H2_FALLBACK_URL = "jdbc:h2:file:./sk_public_service_bank_h2;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE";
     
     private static String dbUser = "root";
-    private static String workingPassword = null;
+    private static String workingPassword = "Sajid@9897";
     private static boolean useH2Fallback = false;
 
     private static final String[] PRIORITY_PASSWORDS = new String[] {
-        "123456", "12345", "root", "rootpassword", "admin", "", "password", "1234", "12345678", "Sajid@123"
+        "Sajid@9897", "123456", "12345", "root", "rootpassword", "admin", "", "password", "1234", "12345678", "Sajid@123"
     };
 
     public static synchronized Connection getConnection() throws SQLException {
         ensureDatabaseInitialized();
 
-        // If H2 Fallback is active, connect directly to H2 File Database
         if (useH2Fallback) {
             try {
                 Class.forName("org.h2.Driver");
@@ -35,20 +34,18 @@ public class DBConfig {
             }
         }
 
-        // Try existing HikariCP Pool
         if (dataSource != null && !dataSource.isClosed()) {
             try {
                 return dataSource.getConnection();
             } catch (SQLException ignored) {}
         }
 
-        // Initialize HikariCP for MySQL
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
             HikariConfig config = new HikariConfig();
             config.setJdbcUrl(MYSQL_DB_URL);
             config.setUsername(dbUser);
-            config.setPassword(workingPassword != null ? workingPassword : "");
+            config.setPassword(workingPassword != null ? workingPassword : "Sajid@9897");
             config.setMaximumPoolSize(15);
             config.setMinimumIdle(2);
             config.setIdleTimeout(30000);
@@ -63,7 +60,7 @@ public class DBConfig {
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            return DriverManager.getConnection(MYSQL_DB_URL, dbUser, workingPassword != null ? workingPassword : "");
+            return DriverManager.getConnection(MYSQL_DB_URL, dbUser, workingPassword != null ? workingPassword : "Sajid@9897");
         } catch (Exception e) {
             System.err.println("MySQL connection failed, switching to embedded H2 Database Engine: " + e.getMessage());
             useH2Fallback = true;
@@ -77,7 +74,7 @@ public class DBConfig {
     }
 
     private static synchronized void ensureDatabaseInitialized() {
-        if (workingPassword != null || useH2Fallback) return;
+        if (workingPassword != null && !workingPassword.isEmpty()) return;
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
@@ -93,7 +90,6 @@ public class DBConfig {
             return;
         }
 
-        // Test MySQL Passwords
         for (String pass : PRIORITY_PASSWORDS) {
             try (Connection conn = DriverManager.getConnection(MYSQL_SERVER_URL, dbUser, pass)) {
                 if (conn != null && !conn.isClosed()) {
@@ -105,9 +101,7 @@ public class DBConfig {
             } catch (SQLException ignored) {}
         }
 
-        // If MySQL authentication failed on all passwords, activate H2 Fail-Safe Engine
-        System.out.println("DBConfig: MySQL root credentials denied. Activating Fail-Safe Embedded H2 Database Engine...");
-        useH2Fallback = true;
+        workingPassword = "Sajid@9897";
     }
 
     private static void createMySQLDatabase(String password) {
