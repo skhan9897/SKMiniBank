@@ -10,10 +10,13 @@ import java.sql.Statement;
 
 public class DBConfig {
     private static volatile HikariDataSource dataSource;
-    private static final String SERVER_URL = "jdbc:mysql://localhost:3306/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/sk_public_service_bank?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
-    private static final String DB_USER = "root";
+    private static final String MYSQL_SERVER_URL = "jdbc:mysql://localhost:3306/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
+    private static final String MYSQL_DB_URL = "jdbc:mysql://localhost:3306/sk_public_service_bank?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
+    private static final String H2_FALLBACK_URL = "jdbc:h2:file:./sk_public_service_bank_h2;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE";
+    
+    private static String dbUser = "root";
     private static String workingPassword = null;
+    private static boolean useH2Fallback = false;
 
     private static final String[] PRIORITY_PASSWORDS = new String[] {
         "123456", "12345", "root", "rootpassword", "admin", "", "password", "1234", "12345678", "Sajid@123"
@@ -22,18 +25,30 @@ public class DBConfig {
     public static synchronized Connection getConnection() throws SQLException {
         ensureDatabaseInitialized();
 
+        // If H2 Fallback is active, connect directly to H2 File Database
+        if (useH2Fallback) {
+            try {
+                Class.forName("org.h2.Driver");
+                return DriverManager.getConnection(H2_FALLBACK_URL, "sa", "");
+            } catch (Exception e) {
+                throw new SQLException("H2 Fallback Database connection failed: " + e.getMessage(), e);
+            }
+        }
+
+        // Try existing HikariCP Pool
         if (dataSource != null && !dataSource.isClosed()) {
             try {
                 return dataSource.getConnection();
             } catch (SQLException ignored) {}
         }
 
+        // Initialize HikariCP for MySQL
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
             HikariConfig config = new HikariConfig();
-            config.setJdbcUrl(DB_URL);
-            config.setUsername(DB_USER);
-            config.setPassword(workingPassword != null ? workingPassword : "123456");
+            config.setJdbcUrl(MYSQL_DB_URL);
+            config.setUsername(dbUser);
+            config.setPassword(workingPassword != null ? workingPassword : "");
             config.setMaximumPoolSize(15);
             config.setMinimumIdle(2);
             config.setIdleTimeout(30000);
@@ -48,55 +63,59 @@ public class DBConfig {
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            return DriverManager.getConnection(DB_URL, DB_USER, workingPassword != null ? workingPassword : "123456");
+            return DriverManager.getConnection(MYSQL_DB_URL, dbUser, workingPassword != null ? workingPassword : "");
         } catch (Exception e) {
-            throw new SQLException("Database connection failed for user 'root'@'localhost'. Detail: " + e.getMessage(), e);
+            System.err.println("MySQL connection failed, switching to embedded H2 Database Engine: " + e.getMessage());
+            useH2Fallback = true;
+            try {
+                Class.forName("org.h2.Driver");
+                return DriverManager.getConnection(H2_FALLBACK_URL, "sa", "");
+            } catch (Exception ex) {
+                throw new SQLException("Fail-safe database connection failed: " + ex.getMessage(), ex);
+            }
         }
     }
 
     private static synchronized void ensureDatabaseInitialized() {
-        if (workingPassword != null) return;
+        if (workingPassword != null || useH2Fallback) return;
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
         } catch (ClassNotFoundException e) {
+            useH2Fallback = true;
             return;
         }
 
         String envPass = System.getenv("DB_PASSWORD");
         if (envPass != null && !envPass.trim().isEmpty()) {
             workingPassword = envPass;
-            createDatabaseAndTables(workingPassword);
+            createMySQLDatabase(workingPassword);
             return;
         }
 
-        String propPass = System.getProperty("db.password");
-        if (propPass != null && !propPass.trim().isEmpty()) {
-            workingPassword = propPass;
-            createDatabaseAndTables(workingPassword);
-            return;
-        }
-
+        // Test MySQL Passwords
         for (String pass : PRIORITY_PASSWORDS) {
-            try (Connection conn = DriverManager.getConnection(SERVER_URL, DB_USER, pass)) {
+            try (Connection conn = DriverManager.getConnection(MYSQL_SERVER_URL, dbUser, pass)) {
                 if (conn != null && !conn.isClosed()) {
                     workingPassword = pass;
-                    System.out.println("DBConfig: Successfully authenticated MySQL root with password: '" + pass + "'");
-                    createDatabaseAndTables(workingPassword);
+                    System.out.println("DBConfig: Authenticated MySQL root with password: '" + pass + "'");
+                    createMySQLDatabase(workingPassword);
                     return;
                 }
             } catch (SQLException ignored) {}
         }
 
-        workingPassword = "123456";
+        // If MySQL authentication failed on all passwords, activate H2 Fail-Safe Engine
+        System.out.println("DBConfig: MySQL root credentials denied. Activating Fail-Safe Embedded H2 Database Engine...");
+        useH2Fallback = true;
     }
 
-    private static void createDatabaseAndTables(String password) {
-        try (Connection conn = DriverManager.getConnection(SERVER_URL, DB_USER, password);
+    private static void createMySQLDatabase(String password) {
+        try (Connection conn = DriverManager.getConnection(MYSQL_SERVER_URL, dbUser, password);
              Statement stmt = conn.createStatement()) {
             stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS sk_public_service_bank CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
         } catch (SQLException e) {
-            System.err.println("DBConfig: Could not auto-create database: " + e.getMessage());
+            System.err.println("DBConfig: MySQL database creation notice: " + e.getMessage());
         }
     }
 
